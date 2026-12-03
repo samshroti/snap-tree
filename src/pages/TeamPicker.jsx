@@ -3,16 +3,17 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
+import ProfileSidebar from '../components/ProfileSidebar';
 import {
   Plus,
   Users,
   LogOut,
-  UserCircle2,
   FolderOpen,
   CheckCircle2,
   ArrowRight,
   Loader2,
   Link2,
+  PanelLeftOpen,
 } from 'lucide-react';
 
 export default function TeamPicker() {
@@ -21,9 +22,11 @@ export default function TeamPicker() {
 
   const [profile, setProfile] = useState(null);
   const [teams, setTeams] = useState([]);
+  const [uploadCount, setUploadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Create team modal/form state
+  // Create team form state
   const [showCreate, setShowCreate] = useState(false);
   const [teamName, setTeamName] = useState('');
   const [teamDesc, setTeamDesc] = useState('');
@@ -43,15 +46,21 @@ export default function TeamPicker() {
     setLoading(true);
     setError('');
 
-    const [{ data: prof }, { data: memberships, error: memErr }] = await Promise.all([
-      supabase.from('profiles').select('username, email').eq('id', user.id).maybeSingle(),
-      supabase
-        .from('team_members')
-        .select('role, teams(id, name, description, status, created_at)')
-        .eq('user_id', user.id),
-    ]);
+    const [{ data: prof }, { data: memberships, error: memErr }, { count: uploads }] =
+      await Promise.all([
+        supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+        supabase
+          .from('team_members')
+          .select('role, teams(id, name, description, status, created_at)')
+          .eq('user_id', user.id),
+        supabase
+          .from('media')
+          .select('*', { count: 'exact', head: true })
+          .eq('uploaded_by', user.id),
+      ]);
 
     setProfile(prof);
+    setUploadCount(uploads || 0);
 
     if (memErr) {
       setError(memErr.message);
@@ -127,34 +136,49 @@ export default function TeamPicker() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      {/* Top Workspace Header */}
+      {/* Left Slide-Over Profile & Teams Drawer */}
+      <ProfileSidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        user={user}
+        profile={profile}
+        setProfile={setProfile}
+        teams={teams}
+        uploadCount={uploadCount}
+        onLogout={handleLogout}
+      />
+
+      {/* Top Workspace Header — Profile Button on Left */}
       <header className="border-b border-slate-800/80 bg-slate-950/90 sticky top-0 z-10 backdrop-blur">
         <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5">
-            <Logo />
-            <span className="text-lg font-bold tracking-tight text-white">Snap Tree</span>
-          </Link>
-
           <div className="flex items-center gap-3">
-            {/* Phase 2 Profile Link */}
-            <Link
-              to="/profile"
-              title="View your profile & albums"
-              className="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-xs font-medium text-slate-200 hover:text-emerald-400 transition flex items-center gap-2"
-            >
-              <UserCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>@{profile?.username || user?.email?.split('@')[0] || 'profile'}</span>
-            </Link>
-
+            {/* Left-Side Profile Drawer Trigger */}
             <button
               type="button"
-              onClick={handleLogout}
-              className="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-red-500/40 text-xs font-medium text-slate-300 hover:text-red-400 transition flex items-center gap-1.5 cursor-pointer"
+              onClick={() => setSidebarOpen(true)}
+              title="Open Profile & Teams Sidebar"
+              className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/50 text-xs font-semibold text-slate-200 hover:text-emerald-400 transition flex items-center gap-2 cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Log out</span>
+              <PanelLeftOpen className="w-4 h-4 text-emerald-400" />
+              <span>@{profile?.username || user?.email?.split('@')[0] || 'Profile'}</span>
             </button>
+
+            <span className="text-slate-700">|</span>
+
+            <Link to="/" className="flex items-center gap-2">
+              <Logo />
+              <span className="text-lg font-bold tracking-tight text-white">Snap Tree</span>
+            </Link>
           </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-red-500/40 text-xs font-medium text-slate-300 hover:text-red-400 transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Log out</span>
+          </button>
         </div>
       </header>
 
@@ -292,11 +316,10 @@ export default function TeamPicker() {
           </div>
         ) : (
           <div className="space-y-8">
-            {/* Ongoing Teams */}
             <section className="space-y-4">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
                 <FolderOpen className="w-4 h-4 text-emerald-400" />
-                Active Workspaces ({ongoingTeams.length})
+                Ongoing Teams ({ongoingTeams.length})
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {ongoingTeams.map((team) => (
@@ -327,12 +350,11 @@ export default function TeamPicker() {
               </div>
             </section>
 
-            {/* Completed Teams */}
             {completedTeams.length > 0 && (
               <section className="space-y-4">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-slate-400" />
-                  Completed Archives ({completedTeams.length})
+                  Completed Teams ({completedTeams.length})
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {completedTeams.map((team) => (
