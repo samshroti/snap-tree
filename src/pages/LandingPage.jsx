@@ -1,11 +1,8 @@
 import Logo from '../components/Logo';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { Camera, Users, FolderHeart, ShieldCheck, UserCircle2 } from 'lucide-react';
+import { Camera, Users, FolderHeart, ShieldCheck } from 'lucide-react';
 
 export default function LandingPage() {
-  const { user } = useAuth();
-
   return (
     <div className="min-h-screen bg-slate-950 text-white flex flex-col">
       <header className="max-w-6xl w-full mx-auto px-6 py-5 flex items-center justify-between">
@@ -14,38 +11,18 @@ export default function LandingPage() {
           <span className="text-xl font-bold tracking-tight">Snap Tree</span>
         </div>
         <div className="flex items-center gap-3">
-          {user ? (
-            <>
-              <Link
-                to="/profile"
-                className="px-3.5 py-2 text-sm font-medium text-slate-300 hover:text-white flex items-center gap-1.5"
-              >
-                <UserCircle2 className="w-4 h-4 text-emerald-400" />
-                Profile
-              </Link>
-              <Link
-                to="/teams"
-                className="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition"
-              >
-                Open Workspace
-              </Link>
-            </>
-          ) : (
-            <>
-              <Link
-                to="/auth?mode=login"
-                className="px-4 py-2 text-sm font-medium text-slate-300 hover:text-white"
-              >
-                Log in
-              </Link>
-              <Link
-                to="/auth?mode=signup"
-                className="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition"
-              >
-                Get started
-              </Link>
-            </>
-          )}
+          <Link
+            to="/auth?mode=login"
+            className="px-4 py-2 text-sm font-medium text-slate-300 hover:text-white"
+          >
+            Log in
+          </Link>
+          <Link
+            to="/auth?mode=signup"
+            className="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition"
+          >
+            Get started
+          </Link>
         </div>
       </header>
 
