@@ -35,7 +35,7 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/privacy" element={<PrivacyPage />} />
+          
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -87,7 +87,9 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
+          
         </Routes>
       </BrowserRouter>
     </AuthProvider>
