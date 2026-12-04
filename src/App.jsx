@@ -1,31 +1,26 @@
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
-import PrivacyPage from './pages/PrivacyPage';
-import ProfilePage from './pages/ProfilePage';
 import TeamPicker from './pages/TeamPicker';
-import JoinTeamPage from './pages/JoinTeamPage';
 import TeamHome from './pages/TeamHome';
-import TeamSettings from './pages/TeamSettings';
-import TrashPage from './pages/TrashPage';
-import ActivityLogPage from './pages/ActivityLogPage';
+import ProfilePage from './pages/ProfilePage';
 
-function ProtectedRoute({ children }) {
+function RequireAuth({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-400 flex items-center justify-center">
-        Loading Snap Tree...
+        Loading...
       </div>
     );
   }
 
-  if (!user) {
-    return <Navigate to={`/auth?mode=login&redirect=${encodeURIComponent(location.pathname)}`} replace />;
+  if (!user && !location.pathname.startsWith('/auth')) {
+    const target = location.pathname + location.search;
+    return <Navigate to={`/auth?mode=login&redirect=${encodeURIComponent(target)}`} replace />;
   }
 
   return children;
@@ -38,62 +33,28 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <ProfilePage />
-              </ProtectedRoute>
-            }
-          />
           <Route
             path="/teams"
             element={
-              <ProtectedRoute>
+              <RequireAuth>
                 <TeamPicker />
-              </ProtectedRoute>
+              </RequireAuth>
             }
           />
           <Route
-            path="/join/:code"
+            path="/teams/:teamId"
             element={
-              <ProtectedRoute>
-                <JoinTeamPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/team/:teamId"
-            element={
-              <ProtectedRoute>
+              <RequireAuth>
                 <TeamHome />
-              </ProtectedRoute>
+              </RequireAuth>
             }
           />
           <Route
-            path="/team/:teamId/settings"
+            path="/profile"
             element={
-              <ProtectedRoute>
-                <TeamSettings />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/team/:teamId/trash"
-            element={
-              <ProtectedRoute>
-                <TrashPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/team/:teamId/activity"
-            element={
-              <ProtectedRoute>
-                <ActivityLogPage />
-              </ProtectedRoute>
+              <RequireAuth>
+                <ProfilePage />
+              </RequireAuth>
             }
           />
           <Route path="*" element={<Navigate to="/" replace />} />

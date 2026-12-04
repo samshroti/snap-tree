@@ -1,112 +1,86 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
-const AuthContext = createContext({});
+const AuthContext = createContext({ user: null, loading: true });
 
-// Modular OTP channel abstraction so SMS/phone OTP can be added cleanly later
-export const otpProvider = {
-  async sendSignupOtp({ channel = 'email', identifier, password, username }) {
-    if (channel === 'email') {
-      const { data, error } = await supabase.auth.signUp({
-        email: identifier.trim(),
-        password,
-        options: { data: { username: username.trim() } },
-      });
-      if (error) throw error;
-      return data;
-    }
-    if (channel === 'phone') {
-      throw new Error('Phone/SMS OTP channel not enabled yet.');
-    }
-  },
-
-  async verifySignupOtp({ channel = 'email', identifier, token, username }) {
-    const verifyPayload =
-      channel === 'email'
-        ? { email: identifier.trim(), token: token.trim(), type: 'signup' }
-        : { phone: identifier.trim(), token: token.trim(), type: 'sms' };
-
-    const { data, error } = await supabase.auth.verifyOtp(verifyPayload);
-    if (error) throw error;
-
-    if (data?.user) {
-      const { error: profileError } = await supabase.from('profiles').upsert({
-        id: data.user.id,
-        username: username.trim(),
-        email: channel === 'email' ? identifier.trim().toLowerCase() : null,
-        phone: channel === 'phone' ? identifier.trim() : null,
-      });
-      if (profileError) throw profileError;
-    }
-    return data;
-  },
-};
+export const ONBOARDING_PENDING_KEY = 'snaptree_onboarding_pending';
+export const SESSION_EXPIRY_KEY = 'snaptree_session_expires_at';
+export const SESSION_ONLY_KEY = 'snaptree_session_only';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  async function loadProfile(userId) {
-    if (!userId) {
-      setProfile(null);
-      return;
-    }
-    const { data } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .single();
-    setProfile(data || null);
-  }
-
   useEffect(() => {
+    let active = true;
+
+    const validateAndSetSession = async (session) => {
+      const currentUser = session?.user ?? null;
+
+      if (!currentUser) {
+        if (active) {
+          setUser(null);
+          setLoading(false);
+        }
+        return;
+      }
+
+      // 1. Enforce "Ask again next visit" or 30-day expiration
+      const isSessionOnly = localStorage.getItem(SESSION_ONLY_KEY) === 'true';
+      const hasActiveTabSession = sessionStorage.getItem(SESSION_ONLY_KEY) === 'active';
+      const expiresAt = Number(localStorage.getItem(SESSION_EXPIRY_KEY) || 0);
+
+      if ((isSessionOnly && !hasActiveTabSession) || (expiresAt > 0 && Date.now() > expiresAt)) {
+        localStorage.removeItem(SESSION_ONLY_KEY);
+        localStorage.removeItem(SESSION_EXPIRY_KEY);
+        localStorage.removeItem(ONBOARDING_PENDING_KEY);
+        await supabase.auth.signOut();
+        if (active) {
+          setUser(null);
+          setLoading(false);
+        }
+        return;
+      }
+
+      // 2. Forget uncompleted email verification if user left /auth midway
+      const isOnboardingPending = localStorage.getItem(ONBOARDING_PENDING_KEY) === 'true';
+      const isOnAuthRoute = window.location.pathname.startsWith('/auth');
+
+      if (isOnboardingPending && !isOnAuthRoute) {
+        localStorage.removeItem(ONBOARDING_PENDING_KEY);
+        localStorage.removeItem('pending_invite_code');
+        await supabase.auth.signOut();
+        if (active) {
+          setUser(null);
+          setLoading(false);
+        }
+        return;
+      }
+
+      if (active) {
+        setUser(currentUser);
+        setLoading(false);
+      }
+    };
+
     supabase.auth.getSession().then(({ data: { session } }) => {
-      const currentUser = session?.user ?? null;
-      setUser(currentUser);
-      loadProfile(currentUser?.id).finally(() => setLoading(false));
+      validateAndSetSession(session);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      const currentUser = session?.user ?? null;
-      setUser(currentUser);
-      loadProfile(currentUser?.id);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      validateAndSetSession(session);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
-  async function loginWithUsernameOrEmail(loginId, password) {
-    let emailToUse = loginId.trim();
-    if (!emailToUse.includes('@')) {
-      const { data: resolvedEmail, error: rpcError } = await supabase.rpc(
-        'get_email_by_username',
-        { p_username: emailToUse }
-      );
-      if (rpcError || !resolvedEmail) {
-        throw new Error('No account found with that username.');
-      }
-      emailToUse = resolvedEmail;
-    }
-
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: emailToUse,
-      password,
-    });
-    if (error) throw error;
-    return data;
-  }
-
-  async function signOut() {
-    await supabase.auth.signOut();
-    setUser(null);
-    setProfile(null);
-  }
-
   return (
-    <AuthContext.Provider
-      value={{ user, profile, loading, loginWithUsernameOrEmail, signOut, refreshProfile: () => loadProfile(user?.id) }}
-    >
+    <AuthContext.Provider value={{ user, loading }}>
       {children}
     </AuthContext.Provider>
   );
