@@ -7,7 +7,6 @@ import {
   Mail,
   Lock,
   User,
-  Calendar,
   ArrowRight,
   Loader2,
   CheckCircle2,
@@ -49,8 +48,27 @@ export default function AuthPage() {
   const [checkingProfile, setCheckingProfile] = useState(false);
   const [username, setUsername] = useState('');
   const [dob, setDob] = useState('');
+  const [dobDay, setDobDay] = useState('');
+  const [dobMonth, setDobMonth] = useState('');
+  const [dobYear, setDobYear] = useState('');
   const [gender, setGender] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
+
+  const handleDobPartChange = (part, value) => {
+    const nextDay = part === 'day' ? value : dobDay;
+    const nextMonth = part === 'month' ? value : dobMonth;
+    const nextYear = part === 'year' ? value : dobYear;
+
+    if (part === 'day') setDobDay(value);
+    if (part === 'month') setDobMonth(value);
+    if (part === 'year') setDobYear(value);
+
+    if (nextDay && nextMonth && nextYear) {
+      setDob(`${nextYear}-${nextMonth.padStart(2, '0')}-${nextDay.padStart(2, '0')}`);
+    } else {
+      setDob('');
+    }
+  };
 
   const switchMode = (nextMode) => {
     setError('');
@@ -250,7 +268,7 @@ export default function AuthPage() {
       return;
     }
     if (!dob) {
-      setError('Please enter your date of birth.');
+      setError('Please select your complete date of birth (Day, Month, and Year).');
       return;
     }
     if (!gender) {
@@ -260,7 +278,6 @@ export default function AuthPage() {
 
     setLoading(true);
     try {
-      // Check uniqueness first
       const { data: existingEmail } = await supabase.rpc('get_email_by_username', {
         p_username: cleanUsername,
       });
@@ -355,40 +372,86 @@ export default function AuthPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5">
-                  Date of Birth *
-                </label>
-                <div className="relative">
-                  <Calendar className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="date"
-                    required
-                    value={dob}
-                    onChange={(e) => setDob(e.target.value)}
-                    className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5">
-                  Gender *
-                </label>
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                Date of Birth *
+              </label>
+              <div className="grid grid-cols-3 gap-2">
                 <select
                   required
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm focus:outline-none focus:border-emerald-500"
+                  value={dobDay}
+                  onChange={(e) => handleDobPartChange('day', e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500"
                 >
-                  <option value="">Select...</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Non-binary">Non-binary</option>
-                  <option value="Prefer not to say">Prefer not to say</option>
+                  <option value="">Day</option>
+                  {Array.from({ length: 31 }, (_, i) => String(i + 1)).map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  required
+                  value={dobMonth}
+                  onChange={(e) => handleDobPartChange('month', e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="">Month</option>
+                  {[
+                    ['1', 'Jan'],
+                    ['2', 'Feb'],
+                    ['3', 'Mar'],
+                    ['4', 'Apr'],
+                    ['5', 'May'],
+                    ['6', 'Jun'],
+                    ['7', 'Jul'],
+                    ['8', 'Aug'],
+                    ['9', 'Sep'],
+                    ['10', 'Oct'],
+                    ['11', 'Nov'],
+                    ['12', 'Dec'],
+                  ].map(([val, label]) => (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  required
+                  value={dobYear}
+                  onChange={(e) => handleDobPartChange('year', e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="">Year</option>
+                  {Array.from({ length: 80 }, (_, i) => String(new Date().getFullYear() - 5 - i)).map(
+                    (y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    )
+                  )}
                 </select>
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                Gender *
+              </label>
+              <select
+                required
+                value={gender}
+                onChange={(e) => setGender(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500"
+              >
+                <option value="">Select...</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Non-binary">Non-binary</option>
+                <option value="Prefer not to say">Prefer not to say</option>
+              </select>
             </div>
 
             <div>
